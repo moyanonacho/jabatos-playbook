@@ -15,17 +15,17 @@
 <style>
 :root{
   --bg:#0f5a43; --surface:#ffffff; --ink:#12221b; --muted:#566960; --line:#d2dcd5;
-  --on-bg:#ffffff; --orange:#d9661a; --err:#b3261e; --err-soft:#fde7e4;
+  --on-bg:#ffffff; --orange:#d9661a; --err:#b3261e; --err-soft:#fde7e4; --warn:#8a5a00; --warn-soft:#fff3cf;
   --font-display:"Saira Condensed","Arial Narrow",sans-serif;
   --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
   --bg:#0b1411; --surface:#121f1a; --ink:#e3ebe6; --muted:#93a69d; --line:#24362e;
-  --on-bg:#e3ebe6; --orange:#f08b3a; --err:#ffb4ab; --err-soft:#3b1512; color-scheme:dark } }
+  --on-bg:#e3ebe6; --orange:#f08b3a; --err:#ffb4ab; --err-soft:#3b1512; --warn:#f1c25b; --warn-soft:#2f2610; color-scheme:dark } }
 :root[data-theme="dark"]{
   --bg:#0b1411; --surface:#121f1a; --ink:#e3ebe6; --muted:#93a69d; --line:#24362e;
-  --on-bg:#e3ebe6; --orange:#f08b3a; --err:#ffb4ab; --err-soft:#3b1512; color-scheme:dark }
+  --on-bg:#e3ebe6; --orange:#f08b3a; --err:#ffb4ab; --err-soft:#3b1512; --warn:#f1c25b; --warn-soft:#2f2610; color-scheme:dark }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{background:var(--bg);color:var(--on-bg);font-family:var(--font-body);font-size:16px;line-height:1.5;
@@ -43,7 +43,13 @@ input,select{font:inherit;font-size:17px;padding:11px 12px;border:1px solid var(
 select{padding-right:8px}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.obras{display:flex;gap:10px;align-items:flex-start;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:10px 12px}
+.obras svg{flex:none;margin-top:1px}
+.obras p{margin:0;font-size:14px;line-height:1.4}
 .hint{margin:-8px 0 0;font-size:13px;color:var(--muted)}
+details.help{margin-top:-6px;font-size:14px}
+details.help summary{cursor:pointer;color:var(--orange);font-weight:600}
+details.help ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
 button{font-family:var(--font-display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.04em;
   background:var(--orange);color:#fff;border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
@@ -66,6 +72,10 @@ button:disabled{opacity:.6;cursor:default}
   <p class="wait" id="wait">Cargando…</p>
 
   <form class="card" id="form" hidden autocomplete="on">
+    <div class="obras" role="note">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5 1.5 21h21L12 2.5Z" fill="currentColor"/><path d="M12 9v5.5" stroke="var(--warn-soft)" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="var(--warn-soft)"/></svg>
+      <p><b>Playbook en construcción.</b> Iremos corrigiendo fallos y añadiendo jugadas poco a poco.</p>
+    </div>
     <div class="two">
       <label>Nombre
         <input id="nombre" name="nombre" autocomplete="given-name" maxlength="20" required>
@@ -78,21 +88,35 @@ button:disabled{opacity:.6;cursor:default}
     <label>¿En qué posición juegas?
       <select id="posicion" name="posicion" required>
         <option value="">Elige tu posición…</option>
-        <optgroup label="Línea">
-          <option value="E">End (E)</option><option value="N">Nose (N)</option>
-          <option value="T">Tackle (T)</option><option value="J">Jack (J)</option>
+        <optgroup label="Línea (delante, pegados al balón)">
+          <option value="E">End (E) · extremo de la línea</option>
+          <option value="J">Jack (J) · el otro extremo de la línea</option>
+          <option value="N">Nose (N) · centro de la línea</option>
+          <option value="T">Tackle (T) · centro de la línea</option>
         </optgroup>
-        <optgroup label="Linebackers">
-          <option value="M">Mike (M)</option><option value="W">Will (W)</option><option value="D">Dollar ($)</option>
+        <optgroup label="Linebackers (justo detrás de la línea)">
+          <option value="M">Mike (M) · linebacker del medio</option>
+          <option value="W">Will (W) · linebacker del medio</option>
+          <option value="D">Dollar ($) · linebacker de fuera</option>
         </optgroup>
-        <optgroup label="Secundaria">
-          <option value="CBF">Corner fuerte (CB, lado del $)</option><option value="CBD">Corner débil (CB)</option>
-          <option value="FS">Free safety (FS)</option><option value="WS">Weak safety (WS)</option>
+        <optgroup label="Secundaria (los de atrás)">
+          <option value="CBF">Corner fuerte · en la banda, lado del Dollar</option>
+          <option value="CBD">Corner débil · en la banda, el otro lado</option>
+          <option value="FS">Free safety (FS) · el más profundo, en el centro</option>
+          <option value="WS">Weak safety (WS) · el otro safety</option>
         </optgroup>
-        <option value="OTRA">Otra (ataque, entrenador…)</option>
+        <option value="OTRA">Otra · juego en ataque o soy entrenador</option>
       </select>
-      <small>El playbook se abrirá enseñándote lo que haces tú en cada jugada.</small>
+      <small>El playbook se abrirá enseñándote lo que haces tú en cada jugada. Si no sabes cuál es la tuya, pregunta a tu entrenador.</small>
     </label>
+    <details class="help">
+      <summary>¿Qué significa cada posición?</summary>
+      <ul>
+        <li><b>Línea:</b> los 4 que se ponen delante, frente a la línea de ataque. End y Jack van en los extremos; Nose y Tackle, en el centro.</li>
+        <li><b>Linebackers:</b> justo detrás de la línea. Mike y Will juegan en el medio; el Dollar (se escribe $) juega por fuera.</li>
+        <li><b>Secundaria:</b> los de atrás, los que más defienden el pase. Los corners se ponen en las bandas, frente a los receptores: el «fuerte» es el del mismo lado que el Dollar. Los safeties (FS y WS) se quedan más atrás.</li>
+      </ul>
+    </details>
     <label>Código del equipo
       <input id="clave" name="clave" type="password" autocomplete="current-password" required>
       <small>Te lo da tu entrenador.</small>
@@ -189,7 +213,7 @@ $("form").addEventListener("submit", async ev => {
   $("go").disabled = false;
 });
 
-$("otro").addEventListener("click", () => { ["pb-nom", "pb-ape", "pb-pos"].forEach(k => guarda(k, null)); error(""); muestra("form"); });
+$("otro").addEventListener("click", () => { ["pb-token", "pb-nom", "pb-ape", "pb-pos"].forEach(k => guarda(k, null)); error(""); muestra("form"); });
 
 (async () => {
   const token = lee("pb-token");

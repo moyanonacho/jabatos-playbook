@@ -12,7 +12,15 @@ create table if not exists public.pb_ajustes (
   actualizado timestamptz not null default now()
 );
 create table if not exists public.pb_admins (
-  user_id uuid primary key references auth.users(id) on delete cascade
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  caduca timestamptz                 -- vacío = para siempre; con fecha = cuenta de prueba temporal
+);
+alter table public.pb_admins add column if not exists caduca timestamptz;
+-- Códigos de prueba para revisar la web sin conocer el código real. Caducan solos.
+create table if not exists public.pb_claves_prueba (
+  id bigserial primary key,
+  clave_hash text not null,
+  caduca timestamptz not null
 );
 create table if not exists public.pb_jugadores (
   clave text primary key,            -- nombre normalizado (sin tildes ni mayúsculas)
@@ -48,7 +56,8 @@ alter table public.pb_jugadores enable row level security;
 alter table public.pb_sesiones enable row level security;
 alter table public.pb_accesos enable row level security;
 alter table public.pb_fallos enable row level security;
-revoke all on public.pb_ajustes, public.pb_admins, public.pb_jugadores, public.pb_sesiones, public.pb_accesos, public.pb_fallos from anon, authenticated;
+alter table public.pb_claves_prueba enable row level security;
+revoke all on public.pb_ajustes, public.pb_admins, public.pb_jugadores, public.pb_sesiones, public.pb_accesos, public.pb_fallos, public.pb_claves_prueba from anon, authenticated;
 
 -- «Álvaro  Pérez» y «alvaro perez» son el mismo jugador.
 create or replace function public.pb_norm(t text) returns text
@@ -61,7 +70,7 @@ $$;
 
 create or replace function public.pb_es_admin() returns boolean
 language sql stable security definer set search_path = public
-as $$ select exists (select 1 from public.pb_admins where user_id = auth.uid()) $$;
+as $$ select exists (select 1 from public.pb_admins where user_id = auth.uid() and (caduca is null or caduca > now())) $$;
 
 -- Entrada de un jugador: nombre y apellido + posición + código del equipo. Devuelve un pase válido 2 horas.
 drop function if exists public.pb_entrar(text, text, text);
@@ -86,7 +95,8 @@ begin
     return jsonb_build_object('error', 'espera');
   end if;
   select clave_hash into h from public.pb_ajustes where id = 1;
-  if h is null or p_clave is null or crypt(p_clave, h) <> h then
+  if p_clave is null or ((h is null or crypt(p_clave, h) <> h) and not exists (
+       select 1 from public.pb_claves_prueba c where c.caduca > now() and crypt(p_clave, c.clave_hash) = c.clave_hash)) then
     insert into public.pb_fallos default values;
     delete from public.pb_fallos where fecha < now() - interval '1 day';
     return jsonb_build_object('error', 'clave');

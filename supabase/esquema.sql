@@ -32,8 +32,10 @@ create table if not exists public.pb_accesos (
   nombre text not null,
   fecha timestamptz not null default now(),
   resultado text not null,           -- 'entra' o 'bloqueado'
-  dispositivo text
+  dispositivo text,
+  posicion text                      -- la que eligió al entrar (E, N, T, J, M, W, D, CBF, CBD, FS, WS u OTRA)
 );
+alter table public.pb_accesos add column if not exists posicion text;
 create index if not exists pb_accesos_jugador on public.pb_accesos (jugador, fecha desc);
 create table if not exists public.pb_fallos (
   id bigserial primary key,
@@ -61,8 +63,9 @@ create or replace function public.pb_es_admin() returns boolean
 language sql stable security definer set search_path = public
 as $$ select exists (select 1 from public.pb_admins where user_id = auth.uid()) $$;
 
--- Entrada de un jugador: nombre + código del equipo. Devuelve un pase válido 2 horas.
-create or replace function public.pb_entrar(p_nombre text, p_clave text, p_dispositivo text default null)
+-- Entrada de un jugador: nombre y apellido + posición + código del equipo. Devuelve un pase válido 2 horas.
+drop function if exists public.pb_entrar(text, text, text);
+create or replace function public.pb_entrar(p_nombre text, p_clave text, p_dispositivo text default null, p_posicion text default null)
 returns jsonb
 language plpgsql security definer set search_path = public, extensions
 as $$
@@ -73,8 +76,11 @@ declare
   j public.pb_jugadores;
   s public.pb_sesiones;
 begin
-  if length(n) < 2 or length(n) > 40 then
+  if length(n) < 5 or length(n) > 40 or position(' ' in n) = 0 then
     return jsonb_build_object('error', 'nombre');
+  end if;
+  if p_posicion is null or p_posicion not in ('E','N','T','J','M','W','D','CBF','CBD','FS','WS','OTRA') then
+    return jsonb_build_object('error', 'posicion');
   end if;
   if (select count(*) from public.pb_fallos where fecha > now() - interval '10 minutes') >= 30 then
     return jsonb_build_object('error', 'espera');
@@ -88,8 +94,8 @@ begin
 
   insert into public.pb_jugadores (clave, nombre) values (k, n) on conflict (clave) do nothing;
   select * into j from public.pb_jugadores where clave = k;
-  insert into public.pb_accesos (jugador, nombre, resultado, dispositivo)
-    values (k, n, case when j.bloqueado then 'bloqueado' else 'entra' end, left(p_dispositivo, 60));
+  insert into public.pb_accesos (jugador, nombre, resultado, dispositivo, posicion)
+    values (k, n, case when j.bloqueado then 'bloqueado' else 'entra' end, left(p_dispositivo, 60), p_posicion);
   if j.bloqueado then
     return jsonb_build_object('error', 'bloqueado');
   end if;
@@ -135,14 +141,16 @@ begin
                count(a.id) filter (where a.resultado = 'entra') as entradas,
                max(a.fecha) filter (where a.resultado = 'entra') as ultima,
                min(a.fecha) filter (where a.resultado = 'entra') as primera,
-               count(a.id) filter (where a.resultado = 'bloqueado') as intentos
+               count(a.id) filter (where a.resultado = 'bloqueado') as intentos,
+               (select string_agg(distinct a2.posicion, ', ') from public.pb_accesos a2
+                 where a2.jugador = j.clave and a2.posicion is not null) as posiciones
           from public.pb_jugadores j
           left join public.pb_accesos a on a.jugador = j.clave
          group by j.clave
       ) x), '[]'::jsonb),
     'accesos', coalesce((
       select jsonb_agg(y order by y.fecha desc)
-      from (select nombre, fecha, resultado, dispositivo
+      from (select nombre, fecha, resultado, dispositivo, posicion
               from public.pb_accesos order by fecha desc limit 300) y), '[]'::jsonb));
 end $$;
 
@@ -181,9 +189,9 @@ begin
   update public.pb_ajustes set clave_hash = crypt(p_clave, gen_salt('bf')), actualizado = now() where id = 1;
 end $$;
 
-revoke all on function public.pb_norm(text), public.pb_es_admin(), public.pb_entrar(text, text, text),
+revoke all on function public.pb_norm(text), public.pb_es_admin(), public.pb_entrar(text, text, text, text),
   public.pb_contenido(uuid), public.pb_admin_datos(), public.pb_admin_bloquear(text, boolean),
   public.pb_admin_anadir(text, boolean), public.pb_admin_cambiar_clave(text) from public, anon, authenticated;
-grant execute on function public.pb_entrar(text, text, text), public.pb_contenido(uuid) to anon, authenticated;
+grant execute on function public.pb_entrar(text, text, text, text), public.pb_contenido(uuid) to anon, authenticated;
 grant execute on function public.pb_admin_datos(), public.pb_admin_bloquear(text, boolean),
   public.pb_admin_anadir(text, boolean), public.pb_admin_cambiar_clave(text) to authenticated;

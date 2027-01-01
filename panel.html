@@ -50,7 +50,8 @@ h2{font-size:22px;margin-bottom:8px}
 .row:first-child{border-top:0}
 .who{flex:1;min-width:0}
 .who b{font-weight:700;display:block;overflow-wrap:anywhere}
-.who span{font-size:13px;color:var(--muted)}
+.who span{font-size:13px;color:var(--muted);display:block}
+.who .pos{color:var(--orange);font-weight:600}
 .tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
 .tag.no{background:var(--err-soft);color:var(--err)}
 .tag.si{background:var(--ok-soft);color:var(--ok)}
@@ -132,9 +133,9 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
       <details>
         <summary><h2>Quitar acceso a alguien que aún no ha entrado</h2></summary>
         <form id="fAdd">
-          <p class="help">Escribe su nombre como lo pondrá él. Cuando entre verá «Paga la ficha y podrás ver más».</p>
+          <p class="help">Escribe su nombre y apellido como los pondrá él. Cuando entre verá «Paga la ficha y podrás ver más».</p>
           <div class="inline">
-            <label>Nombre del jugador <input type="text" id="addNombre" maxlength="40" required></label>
+            <label>Nombre y apellido <input type="text" id="addNombre" maxlength="40" required></label>
             <button class="btn warn" type="submit">Quitar acceso</button>
           </div>
           <p class="msg" id="mAdd" hidden></p>
@@ -172,6 +173,8 @@ function hace(t) {
 }
 function aviso(el, t, bien) { el.textContent = t; el.hidden = !t; el.classList.toggle("good", !!bien); }
 
+const POS = { E: "End", N: "Nose", T: "Tackle", J: "Jack", M: "Mike", W: "Will", D: "Dollar", CBF: "CB fuerte", CBD: "CB débil", FS: "FS", WS: "WS", OTRA: "Otra" };
+const posTxt = v => String(v || "").split(", ").filter(Boolean).map(k => POS[k] || k).join(", ");
 function vista(v) { $("vLogin").hidden = v !== "login"; $("vPanel").hidden = v !== "panel"; $("salir").hidden = v !== "panel"; }
 
 async function carga() {
@@ -190,7 +193,7 @@ async function carga() {
 
   $("jugadores").innerHTML = jug.length ? jug.map(j => `
     <li class="row">
-      <div class="who"><b>${esc(j.nombre)}</b>
+      <div class="who"><b>${esc(j.nombre)}</b>${j.posiciones ? `<span class="pos">${esc(posTxt(j.posiciones))}</span>` : ""}
         <span>${j.entradas ? `${j.entradas} ${j.entradas == 1 ? "entrada" : "entradas"} · última ${hace(j.ultima)} (${fecha(j.ultima)})` : "Todavía no ha entrado"}${j.intentos ? ` · ${j.intentos} ${j.intentos == 1 ? "intento" : "intentos"} sin ficha` : ""}</span></div>
       <span class="tag ${j.bloqueado ? "no" : "si"}">${j.bloqueado ? "Sin acceso" : "Con acceso"}</span>
       <button class="btn ${j.bloqueado ? "" : "warn"}" data-k="${esc(j.clave)}" data-b="${j.bloqueado ? 0 : 1}">${j.bloqueado ? "Dar acceso" : "Quitar acceso"}</button>
@@ -198,7 +201,7 @@ async function carga() {
 
   $("accesos").innerHTML = acc.length ? acc.map(a => `
     <li class="row"><time>${fecha(a.fecha)}</time>
-      <div class="who"><b>${esc(a.nombre)}</b><span>${a.resultado === "bloqueado" ? "Intentó entrar sin ficha" : "Entró"}${a.dispositivo ? " · " + esc(a.dispositivo) : ""}</span></div></li>`).join("")
+      <div class="who"><b>${esc(a.nombre)}</b><span>${a.resultado === "bloqueado" ? "Intentó entrar sin ficha" : "Entró"}${a.posicion ? " como " + esc(POS[a.posicion] || a.posicion) : ""}${a.dispositivo ? " · " + esc(a.dispositivo) : ""}</span></div></li>`).join("")
     : `<li class="empty">Sin entradas todavía.</li>`;
 }
 

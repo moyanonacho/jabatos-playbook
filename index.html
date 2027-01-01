@@ -39,8 +39,11 @@ h1{font-family:var(--font-display);font-weight:800;text-transform:uppercase;font
   display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:15px}
 label small{font-weight:400;color:var(--muted);font-size:13px}
-input{font:inherit;font-size:17px;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:100%}
-input:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+input,select{font:inherit;font-size:17px;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:100%;min-width:0}
+select{padding-right:8px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.hint{margin:-8px 0 0;font-size:13px;color:var(--muted)}
 button{font-family:var(--font-display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.04em;
   background:var(--orange);color:#fff;border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
@@ -63,9 +66,32 @@ button:disabled{opacity:.6;cursor:default}
   <p class="wait" id="wait">Cargando…</p>
 
   <form class="card" id="form" hidden autocomplete="on">
-    <label>¿Cómo te llamas?
-      <input id="nombre" name="nombre" autocomplete="name" maxlength="40" required placeholder="Nombre y apellido">
-      <small>Escríbelo siempre igual, así el entrenador sabe quién eres.</small>
+    <div class="two">
+      <label>Nombre
+        <input id="nombre" name="nombre" autocomplete="given-name" maxlength="20" required>
+      </label>
+      <label>Apellido
+        <input id="apellido" name="apellido" autocomplete="family-name" maxlength="20" required>
+      </label>
+    </div>
+    <p class="hint">Escríbelo siempre igual, así el entrenador sabe quién eres.</p>
+    <label>¿En qué posición juegas?
+      <select id="posicion" name="posicion" required>
+        <option value="">Elige tu posición…</option>
+        <optgroup label="Línea">
+          <option value="E">End (E)</option><option value="N">Nose (N)</option>
+          <option value="T">Tackle (T)</option><option value="J">Jack (J)</option>
+        </optgroup>
+        <optgroup label="Linebackers">
+          <option value="M">Mike (M)</option><option value="W">Will (W)</option><option value="D">Dollar ($)</option>
+        </optgroup>
+        <optgroup label="Secundaria">
+          <option value="CBF">Corner fuerte (CB, lado del $)</option><option value="CBD">Corner débil (CB)</option>
+          <option value="FS">Free safety (FS)</option><option value="WS">Weak safety (WS)</option>
+        </optgroup>
+        <option value="OTRA">Otra (ataque, entrenador…)</option>
+      </select>
+      <small>El playbook se abrirá enseñándote lo que haces tú en cada jugada.</small>
     </label>
     <label>Código del equipo
       <input id="clave" name="clave" type="password" autocomplete="current-password" required>
@@ -115,7 +141,9 @@ function muestra(cual) {
   $("nota").hidden = cual !== "form";
   if (cual === "form") {
     $("go").disabled = false;
-    $("nombre").value = lee("pb-nombre") || "";
+    $("nombre").value = lee("pb-nom") || "";
+    $("apellido").value = lee("pb-ape") || "";
+    $("posicion").value = lee("pb-pos") || "";
     ($("nombre").value ? $("clave") : $("nombre")).focus();
   }
 }
@@ -136,24 +164,32 @@ async function abre(token) {
 
 $("form").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const nombre = $("nombre").value.trim().replace(/\s+/g, " ");
-  if (nombre.length < 2) { error("Escribe tu nombre."); return; }
+  const limpia = v => v.trim().replace(/\s+/g, " ");
+  const nom = limpia($("nombre").value), ape = limpia($("apellido").value), pos = $("posicion").value;
+  if (nom.length < 2 || ape.length < 2) { error("Escribe tu nombre y tu apellido."); return; }
+  if (!pos) { error("Elige tu posición."); return; }
   error(""); $("go").disabled = true;
   try {
-    const d = await rpc("pb_entrar", { p_nombre: nombre, p_clave: $("clave").value.trim(), p_dispositivo: dispositivo() });
-    guarda("pb-nombre", nombre);
-    if (d.ok) { guarda("pb-token", d.token); $("clave").value = ""; muestra("wait"); await abre(d.token); return; }
+    const d = await rpc("pb_entrar", { p_nombre: `${nom} ${ape}`, p_clave: $("clave").value.trim(), p_dispositivo: dispositivo(), p_posicion: pos });
+    guarda("pb-nom", nom); guarda("pb-ape", ape); guarda("pb-pos", pos);
+    if (d.ok) {
+      guarda("pb-token", d.token); $("clave").value = "";
+      // El playbook abre la defensa vista desde la posición elegida (lo lee de estas claves al arrancar).
+      if (pos !== "OTRA") { guarda("jab-view", pos); guarda("jab-book", "def"); }
+      muestra("wait"); await abre(d.token); return;
+    }
     if (d.error === "bloqueado") { muestra("stop"); return; }
     error(d.error === "clave" ? "Ese código no es el del equipo. Pídeselo a tu entrenador."
       : d.error === "espera" ? "Demasiados intentos fallidos. Espera 10 minutos y vuelve a probar."
-      : "Revisa tu nombre (entre 2 y 40 letras).");
+      : d.error === "posicion" ? "Elige tu posición."
+      : "Revisa tu nombre y apellido (hasta 20 letras cada uno).");
   } catch (e) {
     error("No hay conexión. Revisa internet y vuelve a probar.");
   }
   $("go").disabled = false;
 });
 
-$("otro").addEventListener("click", () => { guarda("pb-nombre", null); error(""); muestra("form"); });
+$("otro").addEventListener("click", () => { ["pb-nom", "pb-ape", "pb-pos"].forEach(k => guarda(k, null)); error(""); muestra("form"); });
 
 (async () => {
   const token = lee("pb-token");

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Jabatos Playbook</title>
+<link rel="icon" href="logo.jpg">
+<link rel="apple-touch-icon" href="logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<!-- Esta página no lleva el playbook: llega de la base de datos privada
+     solo después de dar el nombre y el código del equipo. -->
+<style>
+:root{
+  --bg:#0f5a43; --surface:#ffffff; --ink:#12221b; --muted:#566960; --line:#d2dcd5;
+  --on-bg:#ffffff; --orange:#d9661a; --err:#b3261e; --err-soft:#fde7e4;
+  --font-display:"Saira Condensed","Arial Narrow",sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b1411; --surface:#121f1a; --ink:#e3ebe6; --muted:#93a69d; --line:#24362e;
+  --on-bg:#e3ebe6; --orange:#f08b3a; --err:#ffb4ab; --err-soft:#3b1512; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0b1411; --surface:#121f1a; --ink:#e3ebe6; --muted:#93a69d; --line:#24362e;
+  --on-bg:#e3ebe6; --orange:#f08b3a; --err:#ffb4ab; --err-soft:#3b1512; color-scheme:dark }
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--on-bg);font-family:var(--font-body);font-size:16px;line-height:1.5;
+  min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;
+  padding:24px max(16px,env(safe-area-inset-left,0px)) 24px max(16px,env(safe-area-inset-right,0px))}
+.box{width:100%;max-width:400px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.logo{width:92px;height:auto;background:#fff;border-radius:12px;padding:4px}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;opacity:.85;margin:0}
+h1{font-family:var(--font-display);font-weight:800;text-transform:uppercase;font-size:clamp(32px,8vw,44px);line-height:1;margin:0}
+.card{width:100%;background:var(--surface);color:var(--ink);border-radius:10px;padding:20px 18px;text-align:left;
+  display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:15px}
+label small{font-weight:400;color:var(--muted);font-size:13px}
+input{font:inherit;font-size:17px;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+button{font-family:var(--font-display);font-weight:800;font-size:22px;text-transform:uppercase;letter-spacing:.04em;
+  background:var(--orange);color:#fff;border:0;border-radius:6px;padding:10px 14px;cursor:pointer}
+button:disabled{opacity:.6;cursor:default}
+.msg{margin:0;font-size:15px;color:var(--err);background:var(--err-soft);padding:8px 10px;border-radius:6px}
+.note{margin:0;font-size:13px;opacity:.85}
+.stop h2{font-family:var(--font-display);font-weight:800;text-transform:uppercase;font-size:30px;line-height:1.05;margin:0;color:var(--orange)}
+.stop p{margin:0}
+.link{background:none;color:var(--muted);font-family:var(--font-body);font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;
+  text-decoration:underline;padding:4px;align-self:center}
+.wait{font-size:15px;opacity:.9}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="box">
+  <img class="logo" src="logo.jpg" alt="Escudo de los Jabatos Tres Cantos" width="92" height="92">
+  <p class="eyebrow">Jabatos Tres Cantos</p>
+  <h1>Playbook</h1>
+
+  <p class="wait" id="wait">Cargando…</p>
+
+  <form class="card" id="form" hidden autocomplete="on">
+    <label>¿Cómo te llamas?
+      <input id="nombre" name="nombre" autocomplete="name" maxlength="40" required placeholder="Nombre y apellido">
+      <small>Escríbelo siempre igual, así el entrenador sabe quién eres.</small>
+    </label>
+    <label>Código del equipo
+      <input id="clave" name="clave" type="password" autocomplete="current-password" required>
+      <small>Te lo da tu entrenador.</small>
+    </label>
+    <p class="msg" id="msg" role="alert" hidden></p>
+    <button type="submit" id="go">Entrar</button>
+  </form>
+
+  <div class="card stop" id="stop" hidden>
+    <h2>Paga la ficha y podrás ver más</h2>
+    <p>En cuanto esté pagada, el entrenador te dará acceso.</p>
+    <button type="button" class="link" id="otro">No soy yo, entrar con otro nombre</button>
+  </div>
+
+  <p class="note" id="nota" hidden>Solo te lo pediremos una vez cada 2 horas.</p>
+</main>
+
+<script>
+const SB_URL = "https://eralhpnstnbyznwthkmz.supabase.co";
+const SB_KEY = "sb_publishable_8_hwEm1tK5NS3G0iRbj9kw_CZMsvBbu";
+const $ = id => document.getElementById(id);
+const guarda = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const lee = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+
+async function rpc(fn, args) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(args)
+  });
+  if (!r.ok) throw new Error("red");
+  return r.json();
+}
+
+function dispositivo() {
+  const u = navigator.userAgent;
+  const so = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android"
+    : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "Otro";
+  return so + (/Mobi|iPhone|Android/.test(u) ? " (móvil)" : "");
+}
+
+function muestra(cual) {
+  $("wait").hidden = cual !== "wait";
+  $("form").hidden = cual !== "form";
+  $("stop").hidden = cual !== "stop";
+  $("nota").hidden = cual !== "form";
+  if (cual === "form") {
+    $("go").disabled = false;
+    $("nombre").value = lee("pb-nombre") || "";
+    ($("nombre").value ? $("clave") : $("nombre")).focus();
+  }
+}
+
+function error(t) { $("msg").textContent = t; $("msg").hidden = !t; }
+
+function pinta(html) {
+  // Sustituye esta pantalla por el playbook (misma dirección: al recargar se vuelve a comprobar el pase).
+  document.open(); document.write(html); document.close();
+}
+
+async function abre(token) {
+  const d = await rpc("pb_contenido", { p_token: token });
+  if (d.ok) { pinta(d.html); return; }
+  guarda("pb-token", null);
+  if (d.error === "bloqueado") muestra("stop"); else muestra("form");
+}
+
+$("form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const nombre = $("nombre").value.trim().replace(/\s+/g, " ");
+  if (nombre.length < 2) { error("Escribe tu nombre."); return; }
+  error(""); $("go").disabled = true;
+  try {
+    const d = await rpc("pb_entrar", { p_nombre: nombre, p_clave: $("clave").value.trim(), p_dispositivo: dispositivo() });
+    guarda("pb-nombre", nombre);
+    if (d.ok) { guarda("pb-token", d.token); $("clave").value = ""; muestra("wait"); await abre(d.token); return; }
+    if (d.error === "bloqueado") { muestra("stop"); return; }
+    error(d.error === "clave" ? "Ese código no es el del equipo. Pídeselo a tu entrenador."
+      : d.error === "espera" ? "Demasiados intentos fallidos. Espera 10 minutos y vuelve a probar."
+      : "Revisa tu nombre (entre 2 y 40 letras).");
+  } catch (e) {
+    error("No hay conexión. Revisa internet y vuelve a probar.");
+  }
+  $("go").disabled = false;
+});
+
+$("otro").addEventListener("click", () => { guarda("pb-nombre", null); error(""); muestra("form"); });
+
+(async () => {
+  const token = lee("pb-token");
+  if (!token) { muestra("form"); return; }
+  try { await abre(token); }
+  catch (e) { muestra("form"); error("No hay conexión. Revisa internet y vuelve a probar."); }
+})();
+</script>
+</body>
+</html>

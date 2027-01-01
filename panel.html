@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Accesos al playbook</title>
+<link rel="icon" href="logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js"></script>
+<!-- Panel del entrenador: solo muestra datos a las cuentas dadas de alta como admin en la base. -->
+<style>
+:root{
+  --bg:#edf1ed; --surface:#ffffff; --ink:#12221b; --muted:#566960; --line:#d2dcd5;
+  --green:#0f5a43; --on-green:#ffffff; --orange:#d9661a; --orange-soft:#fbe6d4;
+  --err:#b3261e; --err-soft:#fde7e4; --ok:#0f5a43; --ok-soft:#dcefe6;
+  --font-display:"Saira Condensed","Arial Narrow",sans-serif;
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b1411; --surface:#121f1a; --ink:#e3ebe6; --muted:#93a69d; --line:#24362e;
+  --green:#2f9b73; --on-green:#04110c; --orange:#f08b3a; --orange-soft:#3b2414;
+  --err:#ffb4ab; --err-soft:#3b1512; --ok:#7fd3ad; --ok-soft:#12302a; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0b1411; --surface:#121f1a; --ink:#e3ebe6; --muted:#93a69d; --line:#24362e;
+  --green:#2f9b73; --on-green:#04110c; --orange:#f08b3a; --orange-soft:#3b2414;
+  --err:#ffb4ab; --err-soft:#3b1512; --ok:#7fd3ad; --ok-soft:#12302a; color-scheme:dark }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.45}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{background:var(--green);color:var(--on-green)}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-block:12px}
+.logo{width:44px;height:auto;background:#fff;border-radius:8px;padding:2px;flex:none}
+h1,h2{font-family:var(--font-display);font-weight:800;text-transform:uppercase;margin:0;line-height:1.05}
+h1{font-size:26px}
+.top .sub{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.85;margin:0}
+.top .out{margin-left:auto;font:inherit;font-size:13px;font-weight:600;background:transparent;color:inherit;border:1px solid currentColor;border-radius:999px;padding:4px 12px;cursor:pointer}
+main{padding-block:18px 40px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px}
+h2{font-size:22px;margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat b{display:block;font-family:var(--font-display);font-size:32px;font-weight:800;line-height:1;color:var(--green)}
+.stat span{font-size:13px;color:var(--muted)}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.who{flex:1;min-width:0}
+.who b{font-weight:700;display:block;overflow-wrap:anywhere}
+.who span{font-size:13px;color:var(--muted)}
+.tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.tag.no{background:var(--err-soft);color:var(--err)}
+.tag.si{background:var(--ok-soft);color:var(--ok)}
+.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+.btn.warn{border-color:var(--err);color:var(--err)}
+.btn.main{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:15px}
+input[type=email],input[type=password],input[type=text]{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:100%}
+.check{flex-direction:row;align-items:center;gap:8px;font-weight:500}
+.check input{width:18px;height:18px;accent-color:var(--orange)}
+form{display:flex;flex-direction:column;gap:12px}
+.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.inline label{flex:1;min-width:180px}
+.msg{margin:0;font-size:14px;padding:8px 10px;border-radius:6px;background:var(--err-soft);color:var(--err)}
+.msg.good{background:var(--ok-soft);color:var(--ok)}
+.help{margin:0;font-size:14px;color:var(--muted)}
+details>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+details>summary::-webkit-details-marker{display:none}
+details>summary h2{margin:0}
+details>summary::after{content:"▾";font-size:18px;color:var(--muted);transition:transform .15s}
+details[open]>summary::after{transform:rotate(180deg)}
+details[open]>summary{margin-bottom:10px}
+.log{font-size:14px}
+.log .row{padding:7px 0}
+.log time{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{color:var(--muted);margin:0}
+.login{max-width:400px;margin:40px auto}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+@media (max-width:560px){
+  .stat b{font-size:26px}
+  .stat span{font-size:12px}
+  .row{flex-wrap:wrap;gap:6px 10px}
+  .who{flex-basis:100%}
+}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <img class="logo" src="logo.jpg" alt="" width="44" height="44">
+  <div><p class="sub">Solo para ti</p><h1>Accesos al playbook</h1></div>
+  <button class="out" id="salir" hidden>Salir</button>
+</div></header>
+
+<div class="wrap">
+  <section class="card login" id="vLogin" hidden>
+    <h2>Entra con tu cuenta</h2>
+    <form id="fLogin">
+      <p class="help">La misma cuenta que usas en «Mis apps».</p>
+      <label>Correo <input type="email" id="email" autocomplete="username" required></label>
+      <label>Contraseña <input type="password" id="pass" autocomplete="current-password" required></label>
+      <p class="msg" id="mLogin" role="alert" hidden></p>
+      <button class="btn main" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <main id="vPanel" hidden>
+    <div class="stats">
+      <div class="stat"><b id="sJug">0</b><span>jugadores han entrado</span></div>
+      <div class="stat"><b id="sSem">0</b><span>esta semana</span></div>
+      <div class="stat"><b id="sBlo">0</b><span>sin acceso (ficha)</span></div>
+    </div>
+
+    <section class="card">
+      <h2>Jugadores</h2>
+      <p class="help" id="hJug">Quién ha entrado, cuántas veces y cuándo fue la última. «Quitar acceso» le muestra «Paga la ficha y podrás ver más».</p>
+      <ul class="list" id="jugadores"></ul>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary><h2>Últimas entradas</h2></summary>
+        <ul class="list log" id="accesos"></ul>
+      </details>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary><h2>Quitar acceso a alguien que aún no ha entrado</h2></summary>
+        <form id="fAdd">
+          <p class="help">Escribe su nombre como lo pondrá él. Cuando entre verá «Paga la ficha y podrás ver más».</p>
+          <div class="inline">
+            <label>Nombre del jugador <input type="text" id="addNombre" maxlength="40" required></label>
+            <button class="btn warn" type="submit">Quitar acceso</button>
+          </div>
+          <p class="msg" id="mAdd" hidden></p>
+        </form>
+      </details>
+    </section>
+
+    <section class="card">
+      <details>
+        <summary><h2>Cambiar el código del equipo</h2></summary>
+        <form id="fClave">
+          <p class="help">Es el código que das a los jugadores para entrar. Si lo cambias, el nuevo vale desde ya (quien ya esté dentro sigue hasta que pasen sus 2 horas).</p>
+          <div class="inline">
+            <label>Código nuevo <input type="text" id="nuevaClave" minlength="4" maxlength="40" autocomplete="off" required></label>
+            <button class="btn" type="submit">Guardar</button>
+          </div>
+          <p class="msg" id="mClave" hidden></p>
+        </form>
+      </details>
+    </section>
+  </main>
+</div>
+
+<script>
+const SB = supabase.createClient("https://eralhpnstnbyznwthkmz.supabase.co", "sb_publishable_8_hwEm1tK5NS3G0iRbj9kw_CZMsvBbu",
+  { auth: { persistSession: true, autoRefreshToken: true, storageKey: "pb-panel-auth" } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fFecha = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fecha = t => t ? fFecha.format(new Date(t)) : "—";
+function hace(t) {
+  if (!t) return "nunca";
+  const d = (Date.now() - new Date(t)) / 864e5;
+  if (d < 1) return "hoy"; if (d < 2) return "ayer"; return `hace ${Math.floor(d)} días`;
+}
+function aviso(el, t, bien) { el.textContent = t; el.hidden = !t; el.classList.toggle("good", !!bien); }
+
+function vista(v) { $("vLogin").hidden = v !== "login"; $("vPanel").hidden = v !== "panel"; $("salir").hidden = v !== "panel"; }
+
+async function carga() {
+  const { data, error } = await SB.rpc("pb_admin_datos");
+  if (error) {
+    vista("login");
+    aviso($("mLogin"), /autorizado/.test(error.message) ? "Esta cuenta no tiene permiso para ver el panel." : "No se han podido cargar los datos. Prueba otra vez.");
+    return;
+  }
+  vista("panel");
+  const jug = data.jugadores, acc = data.accesos;
+  const semana = Date.now() - 7 * 864e5;
+  $("sJug").textContent = jug.filter(j => j.entradas > 0).length;
+  $("sSem").textContent = new Set(acc.filter(a => a.resultado === "entra" && new Date(a.fecha) > semana).map(a => a.nombre.toLowerCase())).size;
+  $("sBlo").textContent = jug.filter(j => j.bloqueado).length;
+
+  $("jugadores").innerHTML = jug.length ? jug.map(j => `
+    <li class="row">
+      <div class="who"><b>${esc(j.nombre)}</b>
+        <span>${j.entradas ? `${j.entradas} ${j.entradas == 1 ? "entrada" : "entradas"} · última ${hace(j.ultima)} (${fecha(j.ultima)})` : "Todavía no ha entrado"}${j.intentos ? ` · ${j.intentos} ${j.intentos == 1 ? "intento" : "intentos"} sin ficha` : ""}</span></div>
+      <span class="tag ${j.bloqueado ? "no" : "si"}">${j.bloqueado ? "Sin acceso" : "Con acceso"}</span>
+      <button class="btn ${j.bloqueado ? "" : "warn"}" data-k="${esc(j.clave)}" data-b="${j.bloqueado ? 0 : 1}">${j.bloqueado ? "Dar acceso" : "Quitar acceso"}</button>
+    </li>`).join("") : `<li class="empty">Todavía no ha entrado nadie.</li>`;
+
+  $("accesos").innerHTML = acc.length ? acc.map(a => `
+    <li class="row"><time>${fecha(a.fecha)}</time>
+      <div class="who"><b>${esc(a.nombre)}</b><span>${a.resultado === "bloqueado" ? "Intentó entrar sin ficha" : "Entró"}${a.dispositivo ? " · " + esc(a.dispositivo) : ""}</span></div></li>`).join("")
+    : `<li class="empty">Sin entradas todavía.</li>`;
+}
+
+$("jugadores").addEventListener("click", async ev => {
+  const b = ev.target.closest("button[data-k]"); if (!b) return;
+  b.disabled = true;
+  const { error } = await SB.rpc("pb_admin_bloquear", { p_clave: b.dataset.k, p_bloqueado: b.dataset.b === "1" });
+  if (error) { alert("No se ha podido cambiar. Prueba otra vez."); b.disabled = false; return; }
+  carga();
+});
+
+$("fAdd").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const n = $("addNombre").value.trim();
+  const { error } = await SB.rpc("pb_admin_anadir", { p_nombre: n, p_bloqueado: true });
+  if (error) { aviso($("mAdd"), "No se ha podido guardar. Revisa el nombre (2 a 40 letras)."); return; }
+  $("addNombre").value = ""; aviso($("mAdd"), `Hecho: ${n} verá «Paga la ficha y podrás ver más».`, true); carga();
+});
+
+$("fClave").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const { error } = await SB.rpc("pb_admin_cambiar_clave", { p_clave: $("nuevaClave").value.trim() });
+  if (error) { aviso($("mClave"), "No se ha podido cambiar. Usa al menos 4 caracteres."); return; }
+  $("nuevaClave").value = ""; aviso($("mClave"), "Código cambiado. Pásaselo al equipo.", true);
+});
+
+$("fLogin").addEventListener("submit", async ev => {
+  ev.preventDefault(); aviso($("mLogin"), "");
+  const { error } = await SB.auth.signInWithPassword({ email: $("email").value.trim(), password: $("pass").value });
+  if (error) { aviso($("mLogin"), "Correo o contraseña incorrectos."); return; }
+  $("pass").value = ""; carga();
+});
+
+$("salir").addEventListener("click", async () => { await SB.auth.signOut(); vista("login"); });
+
+(async () => {
+  const { data } = await SB.auth.getSession();
+  if (data.session) carga(); else vista("login");
+})();
+</script>
+</body>
+</html>
